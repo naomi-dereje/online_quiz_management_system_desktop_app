@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
@@ -85,17 +85,23 @@ namespace QuizMaster.Forms
             }
 
             int nextId = DataStore.Users.Max(u => u.Id) + 1;
-            DataStore.Users.Add(new User
+            var student = new User
             {
                 Id = nextId,
                 SchoolId = id,
                 FullName = name,
                 Email = email,
                 PasswordHash = DataStore.Hash(txtPassword.Text),
-                Role = Role.Student
-            });
+                Role = Role.Student,
+                Department = "",
+                AcademicYear = 0,
+                Semester = 0,
+                ApprovalStatus = ApprovalStatus.Pending
+            };
+            DataStore.Users.Add(student);
+            DataStore.LogActivity(student, "Registered Student", id + " (Pending approval)");
 
-            MessageBox.Show("Account created. You can now log in.", "Registered");
+            MessageBox.Show("Account created. Your registration is pending Department Head approval before you can take exams.", "Registered");
             RegisteredId = id;
             DialogResult = DialogResult.OK;
         }

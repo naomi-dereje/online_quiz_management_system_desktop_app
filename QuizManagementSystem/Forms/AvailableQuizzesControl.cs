@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Windows.Forms;
 using QuizMaster.Helpers;
 using QuizMaster.Models;
@@ -27,12 +27,25 @@ namespace QuizMaster.Forms
         {
             lv.Items.Clear();
             string search = txtSearch.Text.Trim().ToLower();
-            int me = Session.CurrentUser.Id;
+            User me = Session.CurrentUser;
+            if (me == null) return;
+
+            if (me.ApprovalStatus != ApprovalStatus.Approved)
+            {
+                Msg("Your account is " + me.ApprovalStatus + ". You cannot access exams until approved by the Department Head.", false);
+                return;
+            }
+            if (string.IsNullOrWhiteSpace(me.Department) || me.AcademicYear < 1 || me.Semester < 1)
+            {
+                Msg("Your department, academic year, and semester have not been assigned yet.", false);
+                return;
+            }
+
             foreach (Quiz q in DataStore.Quizzes)
             {
-                if (!QuizRules.IsOpen(q)) continue;
+                if (!QuizRules.IsOpen(q) || !QuizRules.MatchesStudentGroup(me, q)) continue;
                 if (search != "" && !q.Title.ToLower().Contains(search)) continue;
-                bool done = QuizRules.AttemptCount(me, q.Id) >= QuizRules.MaxAttempts;
+                bool done = QuizRules.AttemptCount(me.Id, q.Id) >= QuizRules.MaxAttempts;
 
                 var item = new ListViewItem(q.Title);
                 item.SubItems.Add(q.Questions.Count.ToString());
@@ -50,10 +63,11 @@ namespace QuizMaster.Forms
         {
             if (lv.SelectedItems.Count == 0) { Msg("Select a quiz first.", false); return; }
             Quiz q = (Quiz)lv.SelectedItems[0].Tag;
-            if (!QuizRules.IsOpen(q)) { Msg("This quiz is not open.", false); RefreshList(); return; }
-            if (QuizRules.AttemptCount(Session.CurrentUser.Id, q.Id) >= QuizRules.MaxAttempts)
+            string reason;
+            if (!QuizRules.CanAccessQuiz(Session.CurrentUser, q, out reason))
             {
-                Msg("You have already taken this quiz.", false);
+                Msg(reason, false);
+                RefreshList();
                 return;
             }
             var ok = MessageBox.Show(q.Title + "\n" + q.Questions.Count + " questions, " + q.DurationMinutes

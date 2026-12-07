@@ -85,7 +85,7 @@
             this.viewToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
             this.exitToolStripMenuItem});
             this.viewToolStripMenuItem.Name = "viewToolStripMenuItem";
-            this.viewToolStripMenuItem.Size = new System.Drawing.Size(54, 30);
+            this.viewToolStripMenuItem.Size = new System.Drawing.Size(54, 29);
             this.viewToolStripMenuItem.Text = "File";
             // 
             // exitToolStripMenuItem
@@ -98,7 +98,7 @@
             // viewToolStripMenuItem1
             // 
             this.viewToolStripMenuItem1.Name = "viewToolStripMenuItem1";
-            this.viewToolStripMenuItem1.Size = new System.Drawing.Size(65, 30);
+            this.viewToolStripMenuItem1.Size = new System.Drawing.Size(65, 29);
             this.viewToolStripMenuItem1.Text = "View";
             // 
             // helpToolStripMenuItem
@@ -106,7 +106,7 @@
             this.helpToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
             this.aboutToolStripMenuItem});
             this.helpToolStripMenuItem.Name = "helpToolStripMenuItem";
-            this.helpToolStripMenuItem.Size = new System.Drawing.Size(65, 30);
+            this.helpToolStripMenuItem.Size = new System.Drawing.Size(65, 29);
             this.helpToolStripMenuItem.Text = "Help";
             // 
             // aboutToolStripMenuItem
@@ -217,11 +217,12 @@
             // 
             this.lblTitle.Font = new System.Drawing.Font("Georgia", 24F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.lblTitle.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(35)))), ((int)(((byte)(54)))), ((int)(((byte)(58)))));
-            this.lblTitle.Location = new System.Drawing.Point(27, 173);
+            this.lblTitle.Location = new System.Drawing.Point(12, 173);
             this.lblTitle.Name = "lblTitle";
             this.lblTitle.Size = new System.Drawing.Size(683, 123);
             this.lblTitle.TabIndex = 4;
             this.lblTitle.Text = "Online Quiz \r\nManagement System";
+            this.lblTitle.Click += new System.EventHandler(this.lblTitle_Click);
             // 
             // lblTagline
             // 
@@ -264,7 +265,7 @@
             this.btnLogin.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(((int)(((byte)(35)))), ((int)(((byte)(54)))), ((int)(((byte)(58)))));
             this.btnLogin.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.btnLogin.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(35)))), ((int)(((byte)(54)))), ((int)(((byte)(58)))));
-            this.btnLogin.Location = new System.Drawing.Point(288, 410);
+            this.btnLogin.Location = new System.Drawing.Point(281, 410);
             this.btnLogin.Name = "btnLogin";
             this.btnLogin.Size = new System.Drawing.Size(110, 40);
             this.btnLogin.TabIndex = 8;

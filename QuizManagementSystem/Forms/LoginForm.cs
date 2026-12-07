@@ -1,4 +1,4 @@
-﻿using QuizMaster.Services;
+using QuizMaster.Services;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -88,7 +88,11 @@ namespace QuizMaster.Forms
             }
             else
             {
-                MessageBox.Show("Welcome, " + user.FullName + " (" + user.Role + ") – this role's window comes later.");
+                Hide();
+                using (var main = new DepartmentHeadMainForm()) { main.ShowDialog(); }
+                Session.CurrentUser = null;
+                txtPassword.Clear();
+                Show();
             }
         }
         private void ShowError(string message)

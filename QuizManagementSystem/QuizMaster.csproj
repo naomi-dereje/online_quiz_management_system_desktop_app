@@ -52,17 +52,41 @@
     <Compile Include="Forms\AvailableQuizzesControl.Designer.cs">
       <DependentUpon>AvailableQuizzesControl.cs</DependentUpon>
     </Compile>
+    <Compile Include="Forms\DepartmentHeadMainForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\DepartmentHeadMainForm.Designer.cs">
+      <DependentUpon>DepartmentHeadMainForm.cs</DependentUpon>
+    </Compile>
     <Compile Include="Forms\Home.cs">
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="Forms\Home.Designer.cs">
       <DependentUpon>Home.cs</DependentUpon>
     </Compile>
+    <Compile Include="Forms\LecturerDashboardControl.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Forms\LecturerDashboardControl.Designer.cs">
+      <DependentUpon>LecturerDashboardControl.cs</DependentUpon>
+    </Compile>
     <Compile Include="Forms\LecturerMainForm.cs">
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="Forms\LecturerMainForm.Designer.cs">
       <DependentUpon>LecturerMainForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\LecturerResultsControl.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Forms\LecturerResultsControl.Designer.cs">
+      <DependentUpon>LecturerResultsControl.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\LecturerStudentsControl.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Forms\LecturerStudentsControl.Designer.cs">
+      <DependentUpon>LecturerStudentsControl.cs</DependentUpon>
     </Compile>
     <Compile Include="Forms\LoginForm.cs">
       <SubType>Form</SubType>
@@ -75,6 +99,12 @@
     </Compile>
     <Compile Include="Forms\MyResultsControl.Designer.cs">
       <DependentUpon>MyResultsControl.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\QuestionsControl.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Forms\QuestionsControl.Designer.cs">
+      <DependentUpon>QuestionsControl.cs</DependentUpon>
     </Compile>
     <Compile Include="Forms\QuizzesControl.cs">
       <SubType>UserControl</SubType>

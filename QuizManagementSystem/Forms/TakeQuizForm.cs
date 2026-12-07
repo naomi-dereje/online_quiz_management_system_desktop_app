@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
@@ -42,6 +42,13 @@ namespace QuizMaster.Forms
 
         public TakeQuizForm(Quiz q) : this()
         {
+            string reason;
+            if (!QuizRules.CanAccessQuiz(Session.CurrentUser, q, out reason))
+            {
+                MessageBox.Show(reason, "Access Denied", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                Load += (s, e) => Close();
+                return;
+            }
             quiz = q;
             Text = q.Title;
             attempt = new Attempt { StudentId = Session.CurrentUser.Id, QuizId = q.Id, StartedAt = DateTime.Now };
@@ -188,6 +195,8 @@ namespace QuizMaster.Forms
             QuizRules.Grade(attempt, quiz);
             attempt.Id = DataStore.Attempts.Count == 0 ? 1 : DataStore.Attempts.Max(a => a.Id) + 1;
             DataStore.Attempts.Add(attempt);
+            DataStore.LogActivity(Session.CurrentUser, "Submitted Attempt",
+                quiz.Title + " (" + attempt.Percentage + "%)");
             Result = attempt;
         }
 

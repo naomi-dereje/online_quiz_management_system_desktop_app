@@ -69,5 +69,10 @@ namespace QuizMaster.Forms
         {
             MessageBox.Show("QuizMaster – Online Quiz Management System", "About");
         }
+
+        private void lblTitle_Click(object sender, EventArgs e)
+        {
+
+        }
     }
 }

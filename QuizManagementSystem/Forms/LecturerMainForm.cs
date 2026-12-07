@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
@@ -37,15 +37,20 @@ namespace QuizMaster.Forms
         private void LecturerMainForm_Load(object sender, EventArgs e)
         {
             lblUser.Text = Session.CurrentUser.FullName + " (Lecturer)";
-            SetActive(btnDashboard);
+            SetActive(btnDashboard, new LecturerDashboardControl());
         }
 
-        private void btnDashboard_Click(object sender, EventArgs e) { SetActive(btnDashboard); }
+        private void btnDashboard_Click(object sender, EventArgs e) { SetActive(btnDashboard, new LecturerDashboardControl()); }
         private void btnQuizzes_Click(object sender, EventArgs e) { SetActive(btnQuizzes, new QuizzesControl()); }
-        private void btnQuestions_Click(object sender, EventArgs e) { SetActive(btnQuestions); }
-        private void btnResults_Click(object sender, EventArgs e) { SetActive(btnResults); }
-        private void btnStudents_Click(object sender, EventArgs e) { SetActive(btnStudents); }
+        private void btnQuestions_Click(object sender, EventArgs e) { SetActive(btnQuestions, new QuestionsControl()); }
+        private void btnResults_Click(object sender, EventArgs e) { SetActive(btnResults, new LecturerResultsControl()); }
+        private void btnStudents_Click(object sender, EventArgs e) { SetActive(btnStudents, new LecturerStudentsControl()); }
         private void btnLogout_Click(object sender, EventArgs e) { Close(); }
+
+        public void OpenQuestions(QuizMaster.Models.Quiz quiz)
+        {
+            SetActive(btnQuestions, new QuestionsControl(quiz));
+        }
 
         
 

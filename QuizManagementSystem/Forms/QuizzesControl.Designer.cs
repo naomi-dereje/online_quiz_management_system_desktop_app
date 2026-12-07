@@ -1,4 +1,4 @@
-﻿namespace QuizMaster.Forms
+namespace QuizMaster.Forms
 {
     partial class QuizzesControl
     {
@@ -39,6 +39,7 @@
             this.Questions = ((System.Windows.Forms.ColumnHeader)(new System.Windows.Forms.ColumnHeader()));
             this.Available = ((System.Windows.Forms.ColumnHeader)(new System.Windows.Forms.ColumnHeader()));
             this.Status = ((System.Windows.Forms.ColumnHeader)(new System.Windows.Forms.ColumnHeader()));
+            this.colGroup = ((System.Windows.Forms.ColumnHeader)(new System.Windows.Forms.ColumnHeader()));
             this.pnlForm = new System.Windows.Forms.Panel();
             this.lblT = new System.Windows.Forms.Label();
             this.txtTitle = new System.Windows.Forms.TextBox();
@@ -48,12 +49,20 @@
             this.dtFrom = new System.Windows.Forms.DateTimePicker();
             this.lblU = new System.Windows.Forms.Label();
             this.dtUntil = new System.Windows.Forms.DateTimePicker();
+            this.lblDept = new System.Windows.Forms.Label();
+            this.cmbDepartment = new System.Windows.Forms.ComboBox();
+            this.lblYear = new System.Windows.Forms.Label();
+            this.numYear = new System.Windows.Forms.NumericUpDown();
+            this.lblSem = new System.Windows.Forms.Label();
+            this.numSemester = new System.Windows.Forms.NumericUpDown();
             this.btnSaveDraft = new System.Windows.Forms.Button();
             this.btnPublish = new System.Windows.Forms.Button();
             this.btnManage = new System.Windows.Forms.Button();
             this.lblMessage = new System.Windows.Forms.Label();
             this.pnlForm.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(this.numDuration)).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)(this.numYear)).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)(this.numSemester)).BeginInit();
             this.SuspendLayout();
             // 
             // lblHeading
@@ -126,6 +135,7 @@
             this.Duration,
             this.Questions,
             this.Available,
+            this.colGroup,
             this.Status});
             this.lvQuizzes.FullRowSelect = true;
             this.lvQuizzes.GridLines = true;
@@ -162,12 +172,23 @@
             // Status
             // 
             this.Status.Text = "Status";
-            this.Status.Width = 150;
+            this.Status.Width = 100;
+            // 
+            // colGroup
+            // 
+            this.colGroup.Text = "Assigned Group";
+            this.colGroup.Width = 190;
             // 
             // pnlForm
             // 
             this.pnlForm.BackColor = System.Drawing.Color.White;
             this.pnlForm.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
+            this.pnlForm.Controls.Add(this.numSemester);
+            this.pnlForm.Controls.Add(this.lblSem);
+            this.pnlForm.Controls.Add(this.numYear);
+            this.pnlForm.Controls.Add(this.lblYear);
+            this.pnlForm.Controls.Add(this.cmbDepartment);
+            this.pnlForm.Controls.Add(this.lblDept);
             this.pnlForm.Controls.Add(this.dtUntil);
             this.pnlForm.Controls.Add(this.lblU);
             this.pnlForm.Controls.Add(this.dtFrom);
@@ -178,7 +199,7 @@
             this.pnlForm.Controls.Add(this.lblT);
             this.pnlForm.Location = new System.Drawing.Point(0, 276);
             this.pnlForm.Name = "pnlForm";
-            this.pnlForm.Size = new System.Drawing.Size(762, 150);
+            this.pnlForm.Size = new System.Drawing.Size(856, 222);
             this.pnlForm.TabIndex = 7;
             // 
             // lblT
@@ -267,6 +288,62 @@
             this.dtUntil.Size = new System.Drawing.Size(200, 34);
             this.dtUntil.TabIndex = 7;
             // 
+            // lblDept
+            // 
+            this.lblDept.AutoSize = true;
+            this.lblDept.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(74)))), ((int)(((byte)(90)))), ((int)(((byte)(92)))));
+            this.lblDept.Location = new System.Drawing.Point(12, 152);
+            this.lblDept.Name = "lblDept";
+            this.lblDept.TabIndex = 8;
+            this.lblDept.Text = "Department";
+            // 
+            // cmbDepartment
+            // 
+            this.cmbDepartment.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+            this.cmbDepartment.FormattingEnabled = true;
+            this.cmbDepartment.Location = new System.Drawing.Point(12, 180);
+            this.cmbDepartment.Name = "cmbDepartment";
+            this.cmbDepartment.Size = new System.Drawing.Size(270, 36);
+            this.cmbDepartment.TabIndex = 9;
+            // 
+            // lblYear
+            // 
+            this.lblYear.AutoSize = true;
+            this.lblYear.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(74)))), ((int)(((byte)(90)))), ((int)(((byte)(92)))));
+            this.lblYear.Location = new System.Drawing.Point(310, 152);
+            this.lblYear.Name = "lblYear";
+            this.lblYear.TabIndex = 10;
+            this.lblYear.Text = "Academic Year";
+            // 
+            // numYear
+            // 
+            this.numYear.Location = new System.Drawing.Point(310, 180);
+            this.numYear.Maximum = new decimal(new int[] { 6, 0, 0, 0 });
+            this.numYear.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
+            this.numYear.Name = "numYear";
+            this.numYear.Size = new System.Drawing.Size(120, 34);
+            this.numYear.TabIndex = 11;
+            this.numYear.Value = new decimal(new int[] { 1, 0, 0, 0 });
+            // 
+            // lblSem
+            // 
+            this.lblSem.AutoSize = true;
+            this.lblSem.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(74)))), ((int)(((byte)(90)))), ((int)(((byte)(92)))));
+            this.lblSem.Location = new System.Drawing.Point(460, 152);
+            this.lblSem.Name = "lblSem";
+            this.lblSem.TabIndex = 12;
+            this.lblSem.Text = "Semester";
+            // 
+            // numSemester
+            // 
+            this.numSemester.Location = new System.Drawing.Point(460, 180);
+            this.numSemester.Maximum = new decimal(new int[] { 3, 0, 0, 0 });
+            this.numSemester.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
+            this.numSemester.Name = "numSemester";
+            this.numSemester.Size = new System.Drawing.Size(120, 34);
+            this.numSemester.TabIndex = 13;
+            this.numSemester.Value = new decimal(new int[] { 1, 0, 0, 0 });
+            // 
             // btnSaveDraft
             // 
             this.btnSaveDraft.BackColor = System.Drawing.Color.Transparent;
@@ -274,7 +351,7 @@
             this.btnSaveDraft.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(((int)(((byte)(35)))), ((int)(((byte)(54)))), ((int)(((byte)(58)))));
             this.btnSaveDraft.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.btnSaveDraft.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(35)))), ((int)(((byte)(54)))), ((int)(((byte)(58)))));
-            this.btnSaveDraft.Location = new System.Drawing.Point(0, 440);
+            this.btnSaveDraft.Location = new System.Drawing.Point(0, 512);
             this.btnSaveDraft.Name = "btnSaveDraft";
             this.btnSaveDraft.Size = new System.Drawing.Size(185, 36);
             this.btnSaveDraft.TabIndex = 8;
@@ -289,7 +366,7 @@
             this.btnPublish.FlatAppearance.BorderSize = 0;
             this.btnPublish.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.btnPublish.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(35)))), ((int)(((byte)(54)))), ((int)(((byte)(58)))));
-            this.btnPublish.Location = new System.Drawing.Point(208, 440);
+            this.btnPublish.Location = new System.Drawing.Point(208, 512);
             this.btnPublish.Name = "btnPublish";
             this.btnPublish.Size = new System.Drawing.Size(110, 36);
             this.btnPublish.TabIndex = 9;
@@ -304,7 +381,7 @@
             this.btnManage.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(((int)(((byte)(35)))), ((int)(((byte)(54)))), ((int)(((byte)(58)))));
             this.btnManage.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.btnManage.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(35)))), ((int)(((byte)(54)))), ((int)(((byte)(58)))));
-            this.btnManage.Location = new System.Drawing.Point(341, 440);
+            this.btnManage.Location = new System.Drawing.Point(341, 512);
             this.btnManage.Name = "btnManage";
             this.btnManage.Size = new System.Drawing.Size(160, 36);
             this.btnManage.TabIndex = 10;
@@ -315,7 +392,7 @@
             // lblMessage
             // 
             this.lblMessage.AutoSize = true;
-            this.lblMessage.Location = new System.Drawing.Point(542, 448);
+            this.lblMessage.Location = new System.Drawing.Point(542, 520);
             this.lblMessage.Name = "lblMessage";
             this.lblMessage.Size = new System.Drawing.Size(65, 28);
             this.lblMessage.TabIndex = 11;
@@ -345,6 +422,8 @@
             this.pnlForm.ResumeLayout(false);
             this.pnlForm.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)(this.numDuration)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.numYear)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.numSemester)).EndInit();
             this.ResumeLayout(false);
             this.PerformLayout();
 
@@ -362,6 +441,7 @@
         private System.Windows.Forms.ColumnHeader Duration;
         private System.Windows.Forms.ColumnHeader Questions;
         private System.Windows.Forms.ColumnHeader Available;
+        private System.Windows.Forms.ColumnHeader colGroup;
         private System.Windows.Forms.ColumnHeader Status;
         private System.Windows.Forms.Panel pnlForm;
         private System.Windows.Forms.Label lblT;
@@ -372,6 +452,12 @@
         private System.Windows.Forms.Label lblF;
         private System.Windows.Forms.DateTimePicker dtUntil;
         private System.Windows.Forms.Label lblU;
+        private System.Windows.Forms.Label lblDept;
+        private System.Windows.Forms.ComboBox cmbDepartment;
+        private System.Windows.Forms.Label lblYear;
+        private System.Windows.Forms.NumericUpDown numYear;
+        private System.Windows.Forms.Label lblSem;
+        private System.Windows.Forms.NumericUpDown numSemester;
         private System.Windows.Forms.Button btnSaveDraft;
         private System.Windows.Forms.Button btnPublish;
         private System.Windows.Forms.Button btnManage;
