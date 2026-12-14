@@ -1,0 +1,36 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 18
+VisualStudioVersion = 18.12.12412.261 stable
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "QuizMaster", "QuizManagementSystem\QuizMaster.csproj", "{28475A9F-6E83-445A-A1D9-9F47E2C83B4F}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "QuizMaster.Data", "QuizMaster.Data\QuizMaster.Data.csproj", "{8B2E4E9C-1F6D-4D3E-9A55-1234567890AB}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "QuizMaster.BusinessApi", "QuizMaster.BusinessApi\QuizMaster.BusinessApi.csproj", "{9C3F5F0D-2E7E-4E4F-8B66-2345678901CD}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{28475A9F-6E83-445A-A1D9-9F47E2C83B4F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{28475A9F-6E83-445A-A1D9-9F47E2C83B4F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{28475A9F-6E83-445A-A1D9-9F47E2C83B4F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{28475A9F-6E83-445A-A1D9-9F47E2C83B4F}.Release|Any CPU.Build.0 = Release|Any CPU
+		{8B2E4E9C-1F6D-4D3E-9A55-1234567890AB}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8B2E4E9C-1F6D-4D3E-9A55-1234567890AB}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8B2E4E9C-1F6D-4D3E-9A55-1234567890AB}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8B2E4E9C-1F6D-4D3E-9A55-1234567890AB}.Release|Any CPU.Build.0 = Release|Any CPU
+		{9C3F5F0D-2E7E-4E4F-8B66-2345678901CD}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9C3F5F0D-2E7E-4E4F-8B66-2345678901CD}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9C3F5F0D-2E7E-4E4F-8B66-2345678901CD}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9C3F5F0D-2E7E-4E4F-8B66-2345678901CD}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {538FE65B-DB37-4E95-808B-0430E84939A7}
+	EndGlobalSection
+EndGlobal

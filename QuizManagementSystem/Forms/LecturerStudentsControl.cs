@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using QuizMaster.Models;
 using QuizMaster.Services;
@@ -8,15 +10,32 @@ namespace QuizMaster.Forms
 {
     public partial class LecturerStudentsControl : UserControl
     {
+        private List<User> _students = new List<User>();
+        private List<AttemptDto> _attempts = new List<AttemptDto>();
+
         public LecturerStudentsControl()
         {
             InitializeComponent();
         }
 
-        private void LecturerStudentsControl_Load(object sender, EventArgs e)
+        private async void LecturerStudentsControl_Load(object sender, EventArgs e)
         {
             if (DesignMode) return;
+            await LoadDataAsync();
             RefreshList();
+        }
+
+        private async Task LoadDataAsync()
+        {
+            try
+            {
+                _students = await Session.Api.GetUsersAsync(Role.Student);
+                _attempts = await Session.Api.GetAttemptsAsync();
+            }
+            catch (ApiException ex)
+            {
+                MessageBox.Show(ex.Message, "API Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
 
         private void txtSearch_TextChanged(object sender, EventArgs e)
@@ -29,15 +48,10 @@ namespace QuizMaster.Forms
             lvStudents.Items.Clear();
             string search = txtSearch.Text.Trim().ToLower();
 
-            var students = DataStore.Users
-                .Where(u => u.Role == Role.Student)
-                .OrderBy(u => u.FullName)
-                .ToList();
-
             int shown = 0;
             int participants = 0;
 
-            foreach (User s in students)
+            foreach (User s in _students)
             {
                 if (search != "" &&
                     !s.FullName.ToLower().Contains(search) &&
@@ -48,13 +62,13 @@ namespace QuizMaster.Forms
                 }
 
                 shown++;
-                var mine = DataStore.Attempts
+                var mine = _attempts
                     .Where(a => a.StudentId == s.Id && a.SubmittedAt != null)
                     .OrderByDescending(a => a.SubmittedAt)
                     .ToList();
 
                 if (mine.Count > 0) participants++;
-                int passed = mine.Count(a => QuizRules.Passed(a.Percentage));
+                int passed = mine.Count(a => a.Passed);
                 string avgText = mine.Count == 0 ? "-" : Math.Round(mine.Average(a => a.Percentage), 1) + "%";
                 string lastText = mine.Count == 0 ? "-" : mine[0].SubmittedAt.Value.ToString("dd MMM yyyy");
 

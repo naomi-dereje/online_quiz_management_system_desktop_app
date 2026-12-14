@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using QuizMaster.Helpers;
 using QuizMaster.Models;
@@ -11,28 +12,40 @@ namespace QuizMaster.Forms
     public partial class LecturerResultsControl : UserControl
     {
         private bool refreshing;
+        private List<AttemptDto> _attempts = new List<AttemptDto>();
 
         public LecturerResultsControl()
         {
             InitializeComponent();
         }
 
-        private void LecturerResultsControl_Load(object sender, EventArgs e)
+        private async void LecturerResultsControl_Load(object sender, EventArgs e)
         {
             if (DesignMode) return;
-            LoadQuizzes();
+            await LoadDataAsync();
             RefreshList();
         }
 
-        private void LoadQuizzes()
+        private async Task LoadDataAsync()
         {
             refreshing = true;
             cmbQuiz.Items.Clear();
             cmbQuiz.Items.Add("All Quizzes");
-            foreach (Quiz q in DataStore.Quizzes)
+
+            try
             {
-                cmbQuiz.Items.Add(q);
+                var quizzes = await Session.Api.GetQuizzesAsync();
+                foreach (Quiz q in quizzes)
+                {
+                    cmbQuiz.Items.Add(q);
+                }
+                _attempts = await Session.Api.GetAttemptsAsync();
             }
+            catch (ApiException ex)
+            {
+                MessageBox.Show(ex.Message, "API Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+
             cmbQuiz.DisplayMember = "Title";
             cmbQuiz.SelectedIndex = 0;
             refreshing = false;
@@ -55,20 +68,15 @@ namespace QuizMaster.Forms
             Quiz selectedQuiz = cmbQuiz.SelectedItem as Quiz;
             string search = txtSearch.Text.Trim().ToLower();
 
-            var filtered = new List<Attempt>();
-            foreach (Attempt a in DataStore.Attempts
-                .Where(x => x.SubmittedAt != null)
-                .OrderByDescending(x => x.SubmittedAt))
+            var filtered = new List<AttemptDto>();
+            foreach (AttemptDto a in _attempts)
             {
                 if (selectedQuiz != null && a.QuizId != selectedQuiz.Id) continue;
 
-                User student = DataStore.Users.FirstOrDefault(u => u.Id == a.StudentId);
-                Quiz quiz = DataStore.Quizzes.FirstOrDefault(q => q.Id == a.QuizId);
-
-                string studentText = student == null
-                    ? "Student #" + a.StudentId
-                    : student.FullName + " (" + student.SchoolId + ")";
-                string quizTitle = quiz == null ? "(deleted quiz)" : quiz.Title;
+                string studentText = string.IsNullOrEmpty(a.StudentSchoolId)
+                    ? a.StudentName
+                    : a.StudentName + " (" + a.StudentSchoolId + ")";
+                string quizTitle = a.QuizTitle;
 
                 if (search != "" &&
                     !studentText.ToLower().Contains(search) &&
@@ -78,15 +86,14 @@ namespace QuizMaster.Forms
                 }
 
                 filtered.Add(a);
-                int total = quiz == null ? 0 : QuizRules.TotalMarks(quiz);
-                bool passed = QuizRules.Passed(a.Percentage);
+                bool passed = a.Passed;
 
                 var item = new ListViewItem(studentText);
                 item.SubItems.Add(quizTitle);
-                item.SubItems.Add(a.Score + " / " + total);
+                item.SubItems.Add(a.Score + " / " + a.TotalMarks);
                 item.SubItems.Add(a.Percentage + "%");
                 item.SubItems.Add(passed ? "Passed" : "Failed");
-                item.SubItems.Add(a.SubmittedAt.Value.ToString("dd MMM yyyy HH:mm"));
+                item.SubItems.Add(a.SubmittedAt.HasValue ? a.SubmittedAt.Value.ToString("dd MMM yyyy HH:mm") : "-");
                 item.UseItemStyleForSubItems = false;
                 item.SubItems[4].ForeColor = passed ? Theme.Leaf : Theme.Brick;
                 item.Tag = a;
@@ -99,7 +106,7 @@ namespace QuizMaster.Forms
             }
             else
             {
-                int passedCount = filtered.Count(a => QuizRules.Passed(a.Percentage));
+                int passedCount = filtered.Count(a => a.Passed);
                 double passRate = Math.Round(passedCount * 100.0 / filtered.Count, 1);
                 double avg = Math.Round(filtered.Average(a => a.Percentage), 1);
                 lblSummary.Text = "Attempts: " + filtered.Count
@@ -115,14 +122,8 @@ namespace QuizMaster.Forms
                 MessageBox.Show("Select an attempt first.", "Results");
                 return;
             }
-            Attempt attempt = (Attempt)lvResults.SelectedItems[0].Tag;
-            Quiz quiz = DataStore.Quizzes.FirstOrDefault(q => q.Id == attempt.QuizId);
-            if (quiz == null)
-            {
-                MessageBox.Show("This quiz no longer exists.", "Results");
-                return;
-            }
-            using (var r = new ResultsForm(attempt, quiz))
+            AttemptDto attempt = (AttemptDto)lvResults.SelectedItems[0].Tag;
+            using (var r = new ResultsForm(attempt))
             {
                 r.ShowDialog(this);
             }

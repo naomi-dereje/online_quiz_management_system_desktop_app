@@ -1,5 +1,6 @@
-﻿using System;
-using System.Linq;
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using QuizMaster.Helpers;
 using QuizMaster.Models;
@@ -9,35 +10,44 @@ namespace QuizMaster.Forms
 {
     public partial class MyResultsControl : UserControl
     {
+        private List<AttemptDto> _attempts = new List<AttemptDto>();
+
         public MyResultsControl()
         {
             InitializeComponent();
-            Load += (s, e) => { if (!DesignMode) RefreshList(); };
-            txtSearch.TextChanged += (s, e) => RefreshList();
+            Load += async (s, e) => { if (!DesignMode) await RefreshListAsync(); };
+            txtSearch.TextChanged += (s, e) => RenderList();
         }
 
-        private void RefreshList()
+        private async Task RefreshListAsync()
+        {
+            if (Session.CurrentUser == null) return;
+            try
+            {
+                _attempts = await Session.Api.GetAttemptsAsync(studentId: Session.CurrentUser.Id);
+                RenderList();
+            }
+            catch (ApiException ex)
+            {
+                MessageBox.Show(ex.Message, "API Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void RenderList()
         {
             lv.Items.Clear();
             string search = txtSearch.Text.Trim().ToLower();
-            int me = Session.CurrentUser.Id;
-            var mine = DataStore.Attempts.Where(a => a.StudentId == me && a.SubmittedAt != null)
-                .OrderByDescending(a => a.SubmittedAt);
 
-            foreach (Attempt a in mine)
+            foreach (AttemptDto a in _attempts)
             {
-                Quiz q = DataStore.Quizzes.FirstOrDefault(z => z.Id == a.QuizId);
-                string title = q == null ? "(deleted quiz)" : q.Title;
-                if (search != "" && !title.ToLower().Contains(search)) continue;
-                int total = q == null ? 0 : QuizRules.TotalMarks(q);
-                bool passed = QuizRules.Passed(a.Percentage);
+                if (search != "" && !a.QuizTitle.ToLower().Contains(search)) continue;
 
-                var item = new ListViewItem(title);
-                item.SubItems.Add(a.Score + " / " + total + "  (" + a.Percentage + "%)");
-                item.SubItems.Add(a.SubmittedAt.Value.ToString("dd MMM yyyy HH:mm"));
-                item.SubItems.Add(passed ? "Passed" : "Failed");
+                var item = new ListViewItem(a.QuizTitle);
+                item.SubItems.Add(a.Score + " / " + a.TotalMarks + "  (" + a.Percentage + "%)");
+                item.SubItems.Add(a.SubmittedAt.HasValue ? a.SubmittedAt.Value.ToString("dd MMM yyyy HH:mm") : "-");
+                item.SubItems.Add(a.Passed ? "Passed" : "Failed");
                 item.UseItemStyleForSubItems = false;
-                item.SubItems[3].ForeColor = passed ? Theme.Leaf : Theme.Brick;
+                item.SubItems[3].ForeColor = a.Passed ? Theme.Leaf : Theme.Brick;
                 lv.Items.Add(item);
             }
         }
