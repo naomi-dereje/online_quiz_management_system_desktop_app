@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using QuizMaster.Helpers;
 using QuizMaster.Models;
@@ -16,23 +18,23 @@ namespace QuizMaster.Forms
         {
             InitializeComponent();
             navButtons = new[] { btnOverview, btnApprovals, btnStudentsResults, btnActivity };
-            btnOverview.Click += (s, e) => OpenTab(0);
-            btnApprovals.Click += (s, e) => OpenTab(1);
-            btnStudentsResults.Click += (s, e) => OpenTab(2);
-            btnActivity.Click += (s, e) => OpenTab(3);
+            btnOverview.Click += async (s, e) => await OpenTabAsync(0);
+            btnApprovals.Click += async (s, e) => await OpenTabAsync(1);
+            btnStudentsResults.Click += async (s, e) => await OpenTabAsync(2);
+            btnActivity.Click += async (s, e) => await OpenTabAsync(3);
             btnLogout.Click += (s, e) => Close();
         }
 
-        private void DepartmentHeadMainForm_Load(object sender, EventArgs e)
+        private async void DepartmentHeadMainForm_Load(object sender, EventArgs e)
         {
             if (Session.CurrentUser != null)
             {
                 lblUser.Text = Session.CurrentUser.FullName + " (Department Head)";
             }
-            OpenTab(0);
+            await OpenTabAsync(0);
         }
 
-        private void OpenTab(int index)
+        private async Task OpenTabAsync(int index)
         {
             for (int i = 0; i < navButtons.Length; i++)
             {
@@ -44,16 +46,16 @@ namespace QuizMaster.Forms
 
             pnlContent.Controls.Clear();
             Control view;
-            if (index == 0) view = BuildOverview();
-            else if (index == 1) view = BuildStudentApprovals();
-            else if (index == 2) view = BuildStudentsAndResults();
-            else view = BuildActivityHistory();
+            if (index == 0) view = await BuildOverviewAsync();
+            else if (index == 1) view = await BuildStudentApprovalsAsync();
+            else if (index == 2) view = await BuildStudentsAndResultsAsync();
+            else view = await BuildActivityHistoryAsync();
 
             view.Dock = DockStyle.Fill;
             pnlContent.Controls.Add(view);
         }
 
-        private Control BuildOverview()
+        private async Task<Control> BuildOverviewAsync()
         {
             var panel = new Panel { BackColor = Theme.Chalk };
 
@@ -66,17 +68,30 @@ namespace QuizMaster.Forms
                 Location = new Point(0, 0)
             };
 
-            int lecturers = DataStore.Users.Count(u => u.Role == Role.Lecturer);
-            int students = DataStore.Users.Count(u => u.Role == Role.Student);
-            int totalQuizzes = DataStore.Quizzes.Count;
-            int published = DataStore.Quizzes.Count(q => q.Status == QuizStatus.Published && q.AvailableUntil.Date >= DateTime.Today);
-            int draft = DataStore.Quizzes.Count(q => q.Status == QuizStatus.Draft);
-            int closed = DataStore.Quizzes.Count(q => q.Status == QuizStatus.Published && q.AvailableUntil.Date < DateTime.Today);
+            List<User> allUsers = new List<User>();
+            List<Quiz> allQuizzes = new List<Quiz>();
+            List<AttemptDto> submitted = new List<AttemptDto>();
+            try
+            {
+                allUsers = await Session.Api.GetUsersAsync();
+                allQuizzes = await Session.Api.GetQuizzesAsync();
+                submitted = await Session.Api.GetAttemptsAsync();
+            }
+            catch (ApiException ex)
+            {
+                MessageBox.Show(ex.Message, "API Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
 
-            var submitted = DataStore.Attempts.Where(a => a.SubmittedAt != null).ToList();
+            int lecturers = allUsers.Count(u => u.Role == Role.Lecturer);
+            int students = allUsers.Count(u => u.Role == Role.Student);
+            int totalQuizzes = allQuizzes.Count;
+            int published = allQuizzes.Count(q => q.Status == QuizStatus.Published && q.AvailableUntil.Date >= DateTime.Today);
+            int draft = allQuizzes.Count(q => q.Status == QuizStatus.Draft);
+            int closed = allQuizzes.Count(q => q.Status == QuizStatus.Published && q.AvailableUntil.Date < DateTime.Today);
+
             string passText = submitted.Count == 0
                 ? "-"
-                : Math.Round(submitted.Count(a => QuizRules.Passed(a.Percentage)) * 100.0 / submitted.Count, 1) + "%";
+                : Math.Round(submitted.Count(a => a.Passed) * 100.0 / submitted.Count, 1) + "%";
             string avgText = submitted.Count == 0
                 ? "-"
                 : Math.Round(submitted.Average(a => a.Percentage), 1) + "%";
@@ -121,9 +136,9 @@ namespace QuizMaster.Forms
             lv.Columns.Add("Attempts", 105);
             lv.Columns.Add("Avg Score", 110);
 
-            foreach (User l in DataStore.Users.Where(u => u.Role == Role.Lecturer).OrderBy(u => u.FullName))
+            foreach (User l in allUsers.Where(u => u.Role == Role.Lecturer).OrderBy(u => u.FullName))
             {
-                var lQuizzes = DataStore.Quizzes.Where(q => q.CreatedByLecturerId == l.Id).ToList();
+                var lQuizzes = allQuizzes.Where(q => q.CreatedByLecturerId == l.Id).ToList();
                 var lQuizIds = lQuizzes.Select(q => q.Id).ToList();
                 var lAttempts = submitted.Where(a => lQuizIds.Contains(a.QuizId)).ToList();
 
@@ -150,11 +165,12 @@ namespace QuizMaster.Forms
             return panel;
         }
 
-        private Control BuildStudentApprovals()
+        private async Task<Control> BuildStudentApprovalsAsync()
         {
             var panel = new Panel { BackColor = Theme.Chalk };
             User selected = null;
             bool refreshing = false;
+            List<User> students = new List<User>();
 
             var heading = new Label
             {
@@ -278,7 +294,7 @@ namespace QuizMaster.Forms
                 string filter = cmbFilter.Text;
                 string q = txtSearch.Text.Trim().ToLower();
 
-                foreach (User s in DataStore.Users.Where(u => u.Role == Role.Student).OrderBy(u => u.ApprovalStatus).ThenBy(u => u.FullName))
+                foreach (User s in students.OrderBy(u => u.ApprovalStatus).ThenBy(u => u.FullName))
                 {
                     string st = s.ApprovalStatus.ToString();
                     if (filter != "All" && st != filter) continue;
@@ -297,9 +313,27 @@ namespace QuizMaster.Forms
                         : (s.ApprovalStatus == ApprovalStatus.Rejected ? Theme.Brick : Color.FromArgb(122, 79, 0));
                     item.Tag = s;
                     lv.Items.Add(item);
-                    if (s == selected) item.Selected = true;
+                    if (selected != null && s.Id == selected.Id) item.Selected = true;
                 }
                 refreshing = false;
+            }
+
+            async Task ReloadAsync()
+            {
+                try
+                {
+                    students = await Session.Api.GetUsersAsync(Role.Student);
+                    if (selected != null)
+                    {
+                        selected = students.FirstOrDefault(u => u.Id == selected.Id);
+                    }
+                    Populate();
+                }
+                catch (ApiException ex)
+                {
+                    lblMsg.ForeColor = Theme.Brick;
+                    lblMsg.Text = ex.Message;
+                }
             }
 
             lv.SelectedIndexChanged += (s, e) =>
@@ -314,7 +348,7 @@ namespace QuizMaster.Forms
                 lblMsg.Text = "";
             };
 
-            btnApprove.Click += (s, e) =>
+            btnApprove.Click += async (s, e) =>
             {
                 if (selected == null)
                 {
@@ -328,20 +362,37 @@ namespace QuizMaster.Forms
                     lblMsg.Text = "Select a department.";
                     return;
                 }
-                selected.Department = cmbDept.SelectedItem.ToString();
-                selected.AcademicYear = (int)numYear.Value;
-                selected.Semester = (int)numSem.Value;
-                selected.ApprovalStatus = ApprovalStatus.Approved;
 
-                DataStore.LogActivity(Session.CurrentUser, "Approved Student",
-                    selected.FullName + " -> " + selected.Department + " (Y" + selected.AcademicYear + " S" + selected.Semester + ")");
-                lblSelected.Text = selected.FullName + " (" + selected.SchoolId + ") — Approved";
-                lblMsg.ForeColor = Theme.Leaf;
-                lblMsg.Text = "Student approved and group assigned.";
-                Populate();
+                btnApprove.Enabled = false;
+                btnReject.Enabled = false;
+                try
+                {
+                    selected = await Session.Api.ApproveStudentAsync(selected.Id, new ApproveStudentRequest
+                    {
+                        Department = cmbDept.SelectedItem.ToString(),
+                        AcademicYear = (int)numYear.Value,
+                        Semester = (int)numSem.Value,
+                        ActorUserId = Session.CurrentUser != null ? Session.CurrentUser.Id : (int?)null
+                    });
+
+                    lblSelected.Text = selected.FullName + " (" + selected.SchoolId + ") — Approved";
+                    lblMsg.ForeColor = Theme.Leaf;
+                    lblMsg.Text = "Student approved and group assigned.";
+                    await ReloadAsync();
+                }
+                catch (ApiException ex)
+                {
+                    lblMsg.ForeColor = Theme.Brick;
+                    lblMsg.Text = ex.Message;
+                }
+                finally
+                {
+                    btnApprove.Enabled = true;
+                    btnReject.Enabled = true;
+                }
             };
 
-            btnReject.Click += (s, e) =>
+            btnReject.Click += async (s, e) =>
             {
                 if (selected == null)
                 {
@@ -349,17 +400,36 @@ namespace QuizMaster.Forms
                     lblMsg.Text = "Select a student first.";
                     return;
                 }
-                selected.ApprovalStatus = ApprovalStatus.Rejected;
-                DataStore.LogActivity(Session.CurrentUser, "Rejected Student", selected.FullName + " (" + selected.SchoolId + ")");
-                lblSelected.Text = selected.FullName + " (" + selected.SchoolId + ") — Rejected";
-                lblMsg.ForeColor = Theme.Brick;
-                lblMsg.Text = "Student rejected.";
-                Populate();
+
+                btnApprove.Enabled = false;
+                btnReject.Enabled = false;
+                try
+                {
+                    selected = await Session.Api.RejectStudentAsync(selected.Id, new RejectStudentRequest
+                    {
+                        ActorUserId = Session.CurrentUser != null ? Session.CurrentUser.Id : (int?)null
+                    });
+
+                    lblSelected.Text = selected.FullName + " (" + selected.SchoolId + ") — Rejected";
+                    lblMsg.ForeColor = Theme.Brick;
+                    lblMsg.Text = "Student rejected.";
+                    await ReloadAsync();
+                }
+                catch (ApiException ex)
+                {
+                    lblMsg.ForeColor = Theme.Brick;
+                    lblMsg.Text = ex.Message;
+                }
+                finally
+                {
+                    btnApprove.Enabled = true;
+                    btnReject.Enabled = true;
+                }
             };
 
             cmbFilter.SelectedIndexChanged += (s, e) => Populate();
             txtSearch.TextChanged += (s, e) => Populate();
-            Populate();
+            await ReloadAsync();
 
             panel.Controls.Add(formPanel);
             panel.Controls.Add(lv);
@@ -369,7 +439,7 @@ namespace QuizMaster.Forms
             return panel;
         }
 
-        private Control BuildStudentsAndResults()
+        private async Task<Control> BuildStudentsAndResultsAsync()
         {
             var panel = new Panel { BackColor = Theme.Chalk };
 
@@ -420,15 +490,27 @@ namespace QuizMaster.Forms
             lvAttempts.Columns.Add("Status", 95);
             lvAttempts.Columns.Add("Submitted", 145);
 
+            List<User> students = new List<User>();
+            List<AttemptDto> attempts = new List<AttemptDto>();
+            try
+            {
+                students = await Session.Api.GetUsersAsync(Role.Student);
+                attempts = await Session.Api.GetAttemptsAsync();
+            }
+            catch (ApiException ex)
+            {
+                MessageBox.Show(ex.Message, "API Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+
             void Populate()
             {
                 string q = txtSearch.Text.Trim().ToLower();
                 lvStudents.Items.Clear();
-                foreach (User s in DataStore.Users.Where(u => u.Role == Role.Student).OrderBy(u => u.FullName))
+                foreach (User s in students.OrderBy(u => u.FullName))
                 {
                     if (q != "" && !s.FullName.ToLower().Contains(q) && !s.SchoolId.ToLower().Contains(q)) continue;
-                    var mine = DataStore.Attempts.Where(a => a.StudentId == s.Id && a.SubmittedAt != null).ToList();
-                    int passed = mine.Count(a => QuizRules.Passed(a.Percentage));
+                    var mine = attempts.Where(a => a.StudentId == s.Id && a.SubmittedAt != null).ToList();
+                    int passed = mine.Count(a => a.Passed);
                     int failed = mine.Count - passed;
                     string avg = mine.Count == 0 ? "-" : Math.Round(mine.Average(a => a.Percentage), 1) + "%";
 
@@ -442,23 +524,22 @@ namespace QuizMaster.Forms
                 }
 
                 lvAttempts.Items.Clear();
-                foreach (Attempt a in DataStore.Attempts.Where(x => x.SubmittedAt != null).OrderByDescending(x => x.SubmittedAt))
+                foreach (AttemptDto a in attempts)
                 {
-                    User student = DataStore.Users.FirstOrDefault(u => u.Id == a.StudentId);
-                    Quiz quiz = DataStore.Quizzes.FirstOrDefault(z => z.Id == a.QuizId);
-                    string sText = student == null ? "Student #" + a.StudentId : student.FullName + " (" + student.SchoolId + ")";
-                    string qText = quiz == null ? "(deleted quiz)" : quiz.Title;
+                    string sText = string.IsNullOrEmpty(a.StudentSchoolId)
+                        ? a.StudentName
+                        : a.StudentName + " (" + a.StudentSchoolId + ")";
+                    string qText = a.QuizTitle;
 
                     if (q != "" && !sText.ToLower().Contains(q) && !qText.ToLower().Contains(q)) continue;
 
-                    int total = quiz == null ? 0 : QuizRules.TotalMarks(quiz);
-                    bool ok = QuizRules.Passed(a.Percentage);
+                    bool ok = a.Passed;
                     var item = new ListViewItem(sText);
                     item.SubItems.Add(qText);
-                    item.SubItems.Add(a.Score + " / " + total);
+                    item.SubItems.Add(a.Score + " / " + a.TotalMarks);
                     item.SubItems.Add(a.Percentage + "%");
                     item.SubItems.Add(ok ? "Passed" : "Failed");
-                    item.SubItems.Add(a.SubmittedAt.Value.ToString("dd MMM yyyy HH:mm"));
+                    item.SubItems.Add(a.SubmittedAt.HasValue ? a.SubmittedAt.Value.ToString("dd MMM yyyy HH:mm") : "-");
                     item.UseItemStyleForSubItems = false;
                     item.SubItems[4].ForeColor = ok ? Theme.Leaf : Theme.Brick;
                     lvAttempts.Items.Add(item);
@@ -477,7 +558,7 @@ namespace QuizMaster.Forms
             return panel;
         }
 
-        private Control BuildActivityHistory()
+        private async Task<Control> BuildActivityHistoryAsync()
         {
             var panel = new Panel { BackColor = Theme.Chalk };
 
@@ -510,11 +591,21 @@ namespace QuizMaster.Forms
             lv.Columns.Add("Action", 155);
             lv.Columns.Add("Details", 300);
 
+            List<ActivityLog> logs = new List<ActivityLog>();
+            try
+            {
+                logs = await Session.Api.GetActivitiesAsync();
+            }
+            catch (ApiException ex)
+            {
+                MessageBox.Show(ex.Message, "API Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+
             void Populate()
             {
                 string q = txtSearch.Text.Trim().ToLower();
                 lv.Items.Clear();
-                foreach (ActivityLog log in DataStore.Activities.OrderByDescending(x => x.Timestamp).ThenByDescending(x => x.Id))
+                foreach (ActivityLog log in logs)
                 {
                     if (q != "" &&
                         !log.ActorName.ToLower().Contains(q) &&
@@ -523,7 +614,7 @@ namespace QuizMaster.Forms
                     {
                         continue;
                     }
-                    var item = new ListViewItem(log.Timestamp.ToString("dd MMM yyyy HH:mm"));
+                    var item = new ListViewItem(log.Timestamp.ToLocalTime().ToString("dd MMM yyyy HH:mm"));
                     item.SubItems.Add(log.ActorName);
                     item.SubItems.Add(log.ActorRole);
                     item.SubItems.Add(log.Action);

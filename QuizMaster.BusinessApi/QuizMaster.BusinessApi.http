@@ -1,0 +1,120 @@
+@HostAddress = https://localhost:7053
+
+### 1a. Register a new student (expected: 201 Created)
+POST {{HostAddress}}/api/users/register
+Content-Type: application/json
+
+{
+  "schoolId": "1609999",
+  "fullName": "Test Student",
+  "email": "test.student@example.com",
+  "password": "DemoPass123!"
+}
+
+### 1b. Register with invalid input (short password -> expected: 400 Bad Request)
+POST {{HostAddress}}/api/users/register
+Content-Type: application/json
+
+{
+  "schoolId": "1609998",
+  "fullName": "Bad Input",
+  "email": "not-an-email",
+  "password": "123"
+}
+
+### 2a. Log in as seeded lecturer (Role: 0=Student, 1=Lecturer, 2=Admin)
+POST {{HostAddress}}/api/users/login
+Content-Type: application/json
+
+{
+  "identifier": "L-0021",
+  "password": "lecturer123",
+  "role": 1
+}
+
+### 2b. Log in with wrong password (expected: 401 Unauthorized)
+POST {{HostAddress}}/api/users/login
+Content-Type: application/json
+
+{
+  "identifier": "L-0021",
+  "password": "wrongpassword",
+  "role": 1
+}
+
+### 3a. Create a quiz (Draft)
+POST {{HostAddress}}/api/quizzes
+Content-Type: application/json
+
+{
+  "createdByLecturerId": 1,
+  "title": "API Test Quiz",
+  "description": "Created from .http file",
+  "durationMinutes": 20,
+  "availableFrom": "2026-12-01",
+  "availableUntil": "2026-12-31",
+  "status": 0,
+  "department": "Software Engineering",
+  "academicYear": 2,
+  "semester": 1
+}
+
+### 3b. Add a question with options to quiz 4 (adjust quizId as needed)
+POST {{HostAddress}}/api/quizzes/4/questions
+Content-Type: application/json
+
+{
+  "text": "What does EF Core stand for?",
+  "marks": 2,
+  "actorUserId": 1,
+  "options": [
+    { "text": "Entity Framework Core", "isCorrect": true },
+    { "text": "Enterprise File Core", "isCorrect": false },
+    { "text": "External Form Core", "isCorrect": false },
+    { "text": "Extended Function Core", "isCorrect": false }
+  ]
+}
+
+### 3c. Get all quizzes (lecturer/manage view)
+GET {{HostAddress}}/api/quizzes
+
+### 4a. Update quiz 4 to Published
+PUT {{HostAddress}}/api/quizzes/4
+Content-Type: application/json
+
+{
+  "createdByLecturerId": 1,
+  "title": "API Test Quiz (Published)",
+  "description": "Updated",
+  "durationMinutes": 25,
+  "availableFrom": "2026-12-01",
+  "availableUntil": "2026-12-31",
+  "status": 1,
+  "department": "Software Engineering",
+  "academicYear": 2,
+  "semester": 1
+}
+
+### 4b. Delete quiz 4
+DELETE {{HostAddress}}/api/quizzes/4?actorUserId=1
+
+### 5a. Student-facing quiz view (confirm IsCorrect is NOT present!)
+GET {{HostAddress}}/api/quizzes/1/take?studentId=2
+
+### 5b. Submit an attempt for seeded student 2 (Naomi Dereje) on seeded quiz 1
+POST {{HostAddress}}/api/attempts
+Content-Type: application/json
+
+{
+  "studentId": 2,
+  "quizId": 1,
+  "startedAt": "2026-12-14T00:00:00",
+  "answers": [
+    { "questionId": 1, "selectedOptionId": 1 }
+  ]
+}
+
+### 5c. Retrieve attempts & review
+GET {{HostAddress}}/api/attempts?studentId=2
+###
+GET {{HostAddress}}/api/attempts/1/review

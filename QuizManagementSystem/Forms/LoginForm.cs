@@ -42,11 +42,10 @@ namespace QuizMaster.Forms
             }
         }
 
-        private void btnLogin_Click(object sender, EventArgs e)
+        private async void btnLogin_Click(object sender, EventArgs e)
         {
             lblError.Visible = false;
             string id = txtId.Text.Trim();
-            
 
             if (id == "" || txtPassword.Text == "")
             {
@@ -54,45 +53,70 @@ namespace QuizMaster.Forms
                 return;
             }
 
-            string hash = DataStore.Hash(txtPassword.Text);
-            var user = DataStore.Users.FirstOrDefault(u =>
-                (string.Equals(u.SchoolId, id, StringComparison.OrdinalIgnoreCase) || u.Email == id) &&
-                u.PasswordHash == hash &&
-                u.IsActive &&
-                u.Role.ToString() == cmbRole.Text);
-
-            if (user == null)
+            Role selectedRole;
+            if (!Enum.TryParse(cmbRole.Text, out selectedRole))
             {
-                ShowError("Wrong ID or password. Please try again.");
-                txtPassword.Clear();
-                txtPassword.Focus();
+                ShowError("Select a valid role.");
                 return;
             }
-            Session.CurrentUser = user;
 
-            if (user.Role == Role.Lecturer)
+            btnLogin.Enabled = false;
+            try
             {
-                Hide();
-                using (var main = new LecturerMainForm()) { main.ShowDialog(); }
-                Session.CurrentUser = null;
-                txtPassword.Clear();
-                Show();
+                var response = await Session.Api.LoginAsync(new LoginRequest
+                {
+                    Identifier = id,
+                    Password = txtPassword.Text,
+                    Role = selectedRole
+                });
+
+                if (response == null || !response.Success || response.User == null)
+                {
+                    ShowError(response != null && !string.IsNullOrEmpty(response.Message)
+                        ? response.Message
+                        : "Wrong ID or password. Please try again.");
+                    txtPassword.Clear();
+                    txtPassword.Focus();
+                    return;
+                }
+
+                var user = response.User;
+                Session.CurrentUser = user;
+
+                if (user.Role == Role.Lecturer)
+                {
+                    Hide();
+                    using (var main = new LecturerMainForm()) { main.ShowDialog(); }
+                    Session.CurrentUser = null;
+                    txtPassword.Clear();
+                    Show();
+                }
+                else if (user.Role == Role.Student)
+                {
+                    Hide();
+                    using (var main = new StudentMainForm()) { main.ShowDialog(); }
+                    Session.CurrentUser = null;
+                    txtPassword.Clear();
+                    Show();
+                }
+                else
+                {
+                    Hide();
+                    using (var main = new DepartmentHeadMainForm()) { main.ShowDialog(); }
+                    Session.CurrentUser = null;
+                    txtPassword.Clear();
+                    Show();
+                }
             }
-            else if (user.Role == Role.Student)
+            catch (ApiException ex)
             {
-                Hide();
-                using (var main = new StudentMainForm()) { main.ShowDialog(); }
-                Session.CurrentUser = null;
+                ShowError(ex.Message);
                 txtPassword.Clear();
-                Show();
+                txtPassword.Focus();
             }
-            else
+            finally
             {
-                Hide();
-                using (var main = new DepartmentHeadMainForm()) { main.ShowDialog(); }
-                Session.CurrentUser = null;
-                txtPassword.Clear();
-                Show();
+                btnLogin.Enabled = true;
             }
         }
         private void ShowError(string message)

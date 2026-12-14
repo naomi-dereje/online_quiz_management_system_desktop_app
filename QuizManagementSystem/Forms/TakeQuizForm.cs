@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using QuizMaster.Helpers;
 using QuizMaster.Models;
@@ -11,8 +12,9 @@ namespace QuizMaster.Forms
 {
     public partial class TakeQuizForm : Form
     {
-        private Quiz quiz;
-        private Attempt attempt;
+        private StudentQuizDto quiz;
+        private DateTime startedAt;
+        private Dictionary<int, int> answers = new Dictionary<int, int>();
         private int index;
         private int secondsLeft;
         private bool done;
@@ -21,7 +23,7 @@ namespace QuizMaster.Forms
         private RadioButton[] rbs;
         private Button[] navButtons;
 
-        public Attempt Result { get; private set; }
+        public AttemptDto Result { get; private set; }
 
         public TakeQuizForm()
         {
@@ -35,23 +37,23 @@ namespace QuizMaster.Forms
             chkFlag.CheckedChanged += ChkFlag_Changed;
             btnPrev.Click += (s, e) => ShowQuestion(index - 1);
             btnNext.Click += (s, e) => ShowQuestion(index + 1);
-            btnSubmit.Click += (s, e) => SubmitClicked();
-            tmrQuiz.Tick += Timer_Tick;
+            btnSubmit.Click += async (s, e) => await SubmitClickedAsync();
+            tmrQuiz.Tick += async (s, e) => await Timer_TickAsync();
             KeyDown += TakeQuizForm_KeyDown;
         }
 
-        public TakeQuizForm(Quiz q) : this()
+        public TakeQuizForm(StudentQuizDto q) : this()
         {
-            string reason;
-            if (!QuizRules.CanAccessQuiz(Session.CurrentUser, q, out reason))
+            if (Session.CurrentUser == null || q == null || q.AlreadyCompleted || q.Questions.Count == 0)
             {
-                MessageBox.Show(reason, "Access Denied", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show("You cannot access this quiz.", "Access Denied", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 Load += (s, e) => Close();
                 return;
             }
+
             quiz = q;
             Text = q.Title;
-            attempt = new Attempt { StudentId = Session.CurrentUser.Id, QuizId = q.Id, StartedAt = DateTime.Now };
+            startedAt = DateTime.Now;
             secondsLeft = q.DurationMinutes * 60;
             prg.Maximum = q.Questions.Count;
 
@@ -81,14 +83,14 @@ namespace QuizMaster.Forms
         {
             if (i < 0 || i >= quiz.Questions.Count) return;
             index = i;
-            Question q = quiz.Questions[i];
+            StudentQuestionDto q = quiz.Questions[i];
             loading = true;
             lblNo.Text = "Question " + (i + 1) + " of " + quiz.Questions.Count
                 + "   (" + q.Marks + (q.Marks == 1 ? " mark)" : " marks)");
             lblQuestion.Text = q.Text;
 
             int chosen;
-            attempt.Answers.TryGetValue(q.Id, out chosen);
+            answers.TryGetValue(q.Id, out chosen);
             for (int k = 0; k < 4; k++)
             {
                 if (k < q.Options.Count)
@@ -114,8 +116,8 @@ namespace QuizMaster.Forms
         private void OptionChecked(int k)
         {
             if (loading || !rbs[k].Checked) return;
-            Question q = quiz.Questions[index];
-            attempt.Answers[q.Id] = q.Options[k].Id;
+            StudentQuestionDto q = quiz.Questions[index];
+            answers[q.Id] = q.Options[k].Id;
             UpdateNav();
         }
 
@@ -129,11 +131,11 @@ namespace QuizMaster.Forms
 
         private void UpdateNav()
         {
-            prg.Value = Math.Min(prg.Maximum, attempt.Answers.Count);
+            prg.Value = Math.Min(prg.Maximum, answers.Count);
             for (int i = 0; i < navButtons.Length; i++)
             {
-                Question q = quiz.Questions[i];
-                bool answered = attempt.Answers.ContainsKey(q.Id);
+                StudentQuestionDto q = quiz.Questions[i];
+                bool answered = answers.ContainsKey(q.Id);
                 Button b = navButtons[i];
                 b.Text = (i + 1) + (flagged.Contains(q.Id) ? "*" : "");
                 if (i == index) { b.BackColor = Theme.Mustard; b.ForeColor = Theme.Slate; }
@@ -149,16 +151,18 @@ namespace QuizMaster.Forms
                 : secondsLeft <= 300 ? Color.FromArgb(122, 79, 0) : Theme.Slate;
         }
 
-        private void Timer_Tick(object sender, EventArgs e)
+        private async Task Timer_TickAsync()
         {
             secondsLeft--;
             UpdateTimerLabel();
             if (secondsLeft <= 0)
             {
                 tmrQuiz.Stop();
-                Finish();
-                MessageBox.Show("Time is up! Your quiz has been submitted.", "Time up");
-                Close();
+                if (await FinishAsync())
+                {
+                    MessageBox.Show("Time is up! Your quiz has been submitted.", "Time up");
+                    Close();
+                }
             }
         }
 
@@ -175,45 +179,72 @@ namespace QuizMaster.Forms
             else if (e.KeyCode == Keys.PageUp) { ShowQuestion(index - 1); e.Handled = true; }
         }
 
-        private void SubmitClicked()
+        private async Task SubmitClickedAsync()
         {
-            int unanswered = quiz.Questions.Count - attempt.Answers.Count;
+            int unanswered = quiz.Questions.Count - answers.Count;
             string msg = unanswered > 0
                 ? "You have " + unanswered + " unanswered question(s). Submit anyway?"
                 : "Submit your quiz now?";
             if (MessageBox.Show(msg, "Submit quiz", MessageBoxButtons.YesNo,
                 MessageBoxIcon.Question) != DialogResult.Yes) return;
-            Finish();
-            Close();
+
+            if (await FinishAsync())
+            {
+                Close();
+            }
         }
 
-        private void Finish()
+        private async Task<bool> FinishAsync()
         {
-            if (done) return;
-            done = true;
+            if (done) return true;
             tmrQuiz.Stop();
-            QuizRules.Grade(attempt, quiz);
-            attempt.Id = DataStore.Attempts.Count == 0 ? 1 : DataStore.Attempts.Max(a => a.Id) + 1;
-            DataStore.Attempts.Add(attempt);
-            DataStore.LogActivity(Session.CurrentUser, "Submitted Attempt",
-                quiz.Title + " (" + attempt.Percentage + "%)");
-            Result = attempt;
+            btnSubmit.Enabled = false;
+
+            try
+            {
+                var request = new SubmitAttemptRequest
+                {
+                    StudentId = Session.CurrentUser.Id,
+                    QuizId = quiz.Id,
+                    StartedAt = startedAt,
+                    Answers = answers.Select(kv => new SubmitAnswerRequest
+                    {
+                        QuestionId = kv.Key,
+                        SelectedOptionId = kv.Value
+                    }).ToList()
+                };
+
+                Result = await Session.Api.SubmitAttemptAsync(request);
+                done = true;
+                return true;
+            }
+            catch (ApiException ex)
+            {
+                MessageBox.Show(ex.Message, "Submission Failed", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                btnSubmit.Enabled = true;
+                return false;
+            }
         }
 
-        protected override void OnFormClosing(FormClosingEventArgs e)
+        protected override async void OnFormClosing(FormClosingEventArgs e)
         {
             if (quiz != null && !done)
             {
                 var r = MessageBox.Show("Leaving now will submit your quiz. Continue?", "Leave quiz",
                     MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
                 if (r != DialogResult.Yes) { e.Cancel = true; return; }
-                Finish();
+                e.Cancel = true;
+                if (await FinishAsync())
+                {
+                    Close();
+                }
+                return;
             }
             base.OnFormClosing(e);
         }
+
         private void TakeQuizForm_Load(object sender, EventArgs e)
         {
         }
-
     }
 }

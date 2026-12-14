@@ -5,12 +5,14 @@ using System.Windows.Forms;
 using QuizMaster.Helpers;
 using QuizMaster.Models;
 using QuizMaster.Services;
+using System.Threading.Tasks;
 
 namespace QuizMaster.Forms
 {
     public partial class QuestionsControl : UserControl
     {
         private readonly Quiz initialQuiz;
+        private List<Quiz> _quizzes = new List<Quiz>();
         private Quiz selectedQuiz;
         private Question current;
         private bool refreshing;
@@ -27,29 +29,43 @@ namespace QuizMaster.Forms
             optionBoxes = new[] { txtOpt1, txtOpt2, txtOpt3, txtOpt4 };
         }
 
-        private void QuestionsControl_Load(object sender, EventArgs e)
+        private async void QuestionsControl_Load(object sender, EventArgs e)
         {
             if (DesignMode) return;
-            LoadQuizzes();
+            await LoadQuizzesAsync();
         }
 
-        private void LoadQuizzes()
+        private async Task LoadQuizzesAsync()
         {
             refreshing = true;
             cmbQuiz.Items.Clear();
             cmbQuiz.DisplayMember = "Title";
-            foreach (Quiz q in DataStore.Quizzes)
+
+            try
             {
-                cmbQuiz.Items.Add(q);
+                _quizzes = await Session.Api.GetQuizzesAsync();
+                foreach (Quiz q in _quizzes)
+                {
+                    cmbQuiz.Items.Add(q);
+                }
+
+                if (cmbQuiz.Items.Count > 0)
+                {
+                    int targetId = selectedQuiz != null ? selectedQuiz.Id : (initialQuiz != null ? initialQuiz.Id : 0);
+                    int idx = targetId > 0 ? _quizzes.FindIndex(q => q.Id == targetId) : 0;
+                    cmbQuiz.SelectedIndex = idx >= 0 ? idx : 0;
+                    selectedQuiz = (Quiz)cmbQuiz.SelectedItem;
+                }
+            }
+            catch (ApiException ex)
+            {
+                ShowMessage(ex.Message, false);
+            }
+            finally
+            {
+                refreshing = false;
             }
 
-            if (cmbQuiz.Items.Count > 0)
-            {
-                int idx = initialQuiz != null ? DataStore.Quizzes.IndexOf(initialQuiz) : 0;
-                cmbQuiz.SelectedIndex = idx >= 0 ? idx : 0;
-                selectedQuiz = (Quiz)cmbQuiz.SelectedItem;
-            }
-            refreshing = false;
             ClearForm();
             RefreshList();
         }
@@ -152,7 +168,7 @@ namespace QuizMaster.Forms
             txtQuestion.Focus();
         }
 
-        private void btnSave_Click(object sender, EventArgs e)
+        private async void btnSave_Click(object sender, EventArgs e)
         {
             if (selectedQuiz == null)
             {
@@ -176,7 +192,7 @@ namespace QuizMaster.Forms
                 return;
             }
 
-            var builtOptions = new List<Option>();
+            var builtOptions = new List<SaveOptionRequest>();
             int correctCount = 0;
             for (int i = 0; i < 4; i++)
             {
@@ -193,9 +209,8 @@ namespace QuizMaster.Forms
                     continue;
                 }
                 if (isChecked) correctCount++;
-                builtOptions.Add(new Option
+                builtOptions.Add(new SaveOptionRequest
                 {
-                    Id = builtOptions.Count + 1,
                     Text = optText,
                     IsCorrect = isChecked
                 });
@@ -214,37 +229,40 @@ namespace QuizMaster.Forms
             }
 
             bool isNew = (current == null);
-            if (isNew)
+            var request = new SaveQuestionRequest
             {
-                int nextId = selectedQuiz.Questions.Count == 0
-                    ? 1
-                    : selectedQuiz.Questions.Max(x => x.Id) + 1;
-                current = new Question { Id = nextId };
-                selectedQuiz.Questions.Add(current);
+                Text = qText,
+                Marks = marks,
+                Options = builtOptions,
+                ActorUserId = Session.CurrentUser != null ? Session.CurrentUser.Id : (int?)null
+            };
+
+            btnSave.Enabled = false;
+            try
+            {
+                Question saved = isNew
+                    ? await Session.Api.AddQuestionAsync(selectedQuiz.Id, request)
+                    : await Session.Api.UpdateQuestionAsync(selectedQuiz.Id, current.Id, request);
+
+                current = saved;
+                await LoadQuizzesAsync();
+                ShowMessage(isNew ? "Question added." : "Question updated.", true);
             }
-
-            current.Text = qText;
-            current.Marks = marks;
-            current.Options = builtOptions;
-
-            DataStore.LogActivity(Session.CurrentUser,
-                isNew ? "Added Question" : "Updated Question",
-                selectedQuiz.Title + ": " + qText);
-
-            RefreshList();
-            ShowMessage(isNew ? "Question added." : "Question updated.", true);
+            catch (ApiException ex)
+            {
+                ShowMessage(ex.Message, false);
+            }
+            finally
+            {
+                btnSave.Enabled = true;
+            }
         }
 
-        private void btnDelete_Click(object sender, EventArgs e)
+        private async void btnDelete_Click(object sender, EventArgs e)
         {
             if (selectedQuiz == null || current == null)
             {
                 ShowMessage("Select a question to delete.", false);
-                return;
-            }
-            if (DataStore.Attempts.Any(a => a.QuizId == selectedQuiz.Id))
-            {
-                ShowMessage("Cannot delete questions from a quiz that already has attempts.", false);
                 return;
             }
             if (selectedQuiz.Status == QuizStatus.Published && selectedQuiz.Questions.Count <= 1)
@@ -257,13 +275,23 @@ namespace QuizMaster.Forms
                 MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
             if (answer != DialogResult.Yes) return;
 
-            string deletedText = current.Text;
-            selectedQuiz.Questions.Remove(current);
-            DataStore.LogActivity(Session.CurrentUser, "Deleted Question",
-                selectedQuiz.Title + ": " + deletedText);
-            ClearForm();
-            RefreshList();
-            ShowMessage("Question deleted.", true);
+            btnDelete.Enabled = false;
+            try
+            {
+                int? actorId = Session.CurrentUser != null ? Session.CurrentUser.Id : (int?)null;
+                await Session.Api.DeleteQuestionAsync(selectedQuiz.Id, current.Id, actorId);
+                ClearForm();
+                await LoadQuizzesAsync();
+                ShowMessage("Question deleted.", true);
+            }
+            catch (ApiException ex)
+            {
+                ShowMessage(ex.Message, false);
+            }
+            finally
+            {
+                btnDelete.Enabled = true;
+            }
         }
     }
 }

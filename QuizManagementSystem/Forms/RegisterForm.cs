@@ -30,7 +30,7 @@ namespace QuizMaster.Forms
             DialogResult = DialogResult.Cancel;
         }
 
-        private void btnRegister_Click(object sender, EventArgs e)
+        private async void btnRegister_Click(object sender, EventArgs e)
         {
             lblError.Visible = false;
 
@@ -66,44 +66,33 @@ namespace QuizMaster.Forms
                 return;
             }
 
-            bool idTaken = DataStore.Users.Any(u =>
-                string.Equals(u.SchoolId, id, StringComparison.OrdinalIgnoreCase));
-            bool emailTaken = DataStore.Users.Any(u =>
-                string.Equals(u.Email, email, StringComparison.OrdinalIgnoreCase));
-
-            if (idTaken)
+            btnRegister.Enabled = false;
+            try
             {
-                ShowError("Student ID already registered.");
-                txtStudentId.Focus();
-                return;
+                var response = await Session.Api.RegisterAsync(new RegisterRequest
+                {
+                    SchoolId = id,
+                    FullName = name,
+                    Email = email,
+                    Password = txtPassword.Text
+                });
+
+                MessageBox.Show(
+                    response != null && !string.IsNullOrEmpty(response.Message)
+                        ? response.Message
+                        : "Account created. Your registration is pending Department Head approval before you can take exams.",
+                    "Registered");
+                RegisteredId = id;
+                DialogResult = DialogResult.OK;
             }
-            if (emailTaken)
+            catch (ApiException ex)
             {
-                ShowError("Email already registered.");
-                txtEmail.Focus();
-                return;
+                ShowError(ex.Message);
             }
-
-            int nextId = DataStore.Users.Max(u => u.Id) + 1;
-            var student = new User
+            finally
             {
-                Id = nextId,
-                SchoolId = id,
-                FullName = name,
-                Email = email,
-                PasswordHash = DataStore.Hash(txtPassword.Text),
-                Role = Role.Student,
-                Department = "",
-                AcademicYear = 0,
-                Semester = 0,
-                ApprovalStatus = ApprovalStatus.Pending
-            };
-            DataStore.Users.Add(student);
-            DataStore.LogActivity(student, "Registered Student", id + " (Pending approval)");
-
-            MessageBox.Show("Account created. Your registration is pending Department Head approval before you can take exams.", "Registered");
-            RegisteredId = id;
-            DialogResult = DialogResult.OK;
+                btnRegister.Enabled = true;
+            }
         }
         private void ShowError(string message)
         {

@@ -1,6 +1,6 @@
-﻿using System;
+using System;
 using System.Drawing;
-using System.Linq;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using QuizMaster.Helpers;
 using QuizMaster.Models;
@@ -10,36 +10,50 @@ namespace QuizMaster.Forms
 {
     public partial class ResultsForm : Form
     {
-        private Attempt attempt;
-        private Quiz quiz;
+        private AttemptDto attempt;
 
         public ResultsForm()
         {
             InitializeComponent();
             btnClose.Click += (s, e) => Close();
-            btnView.Click += (s, e) => ShowAnswers();
+            btnView.Click += async (s, e) => await ShowAnswersAsync();
         }
 
-        public ResultsForm(Attempt a, Quiz q) : this()
+        public ResultsForm(AttemptDto a) : this()
         {
             attempt = a;
-            quiz = q;
-            bool passed = QuizRules.Passed(a.Percentage);
-            TimeSpan took = a.SubmittedAt.Value - a.StartedAt;
-            lblQuiz.Text = q.Title;
+            bool passed = a.Passed;
+            TimeSpan took = a.SubmittedAt.HasValue ? (a.SubmittedAt.Value - a.StartedAt) : TimeSpan.Zero;
+            lblQuiz.Text = a.QuizTitle;
             lblPercent.Text = a.Percentage + "%";
             lblPercent.ForeColor = passed ? Theme.Leaf : Theme.Brick;
-            lblScore.Text = "Score: " + a.Score + " / " + QuizRules.TotalMarks(q) + " marks\nTime taken: "
+            lblScore.Text = "Score: " + a.Score + " / " + a.TotalMarks + " marks\nTime taken: "
                 + (int)took.TotalMinutes + " min " + took.Seconds + " s";
             lblStatus.Text = passed ? "PASSED" : "FAILED";
             lblStatus.BackColor = passed ? Theme.Leaf : Theme.Brick;
         }
 
-        private void ShowAnswers()
+        private async Task ShowAnswersAsync()
         {
+            if (attempt == null) return;
+
+            btnView.Enabled = false;
+            AttemptReviewDto review;
+            try
+            {
+                review = await Session.Api.GetAttemptReviewAsync(attempt.Id);
+            }
+            catch (ApiException ex)
+            {
+                MessageBox.Show(ex.Message, "API Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                btnView.Enabled = true;
+                return;
+            }
+            btnView.Enabled = true;
+
             var f = new Form
             {
-                Text = "Your answers – " + quiz.Title,
+                Text = "Your answers – " + attempt.QuizTitle,
                 ClientSize = new Size(760, 380),
                 StartPosition = FormStartPosition.CenterParent,
                 BackColor = Theme.Chalk,
@@ -61,21 +75,15 @@ namespace QuizMaster.Forms
             f.Controls.Add(lv);
 
             int n = 1;
-            foreach (Question q in quiz.Questions)
+            foreach (AnswerReviewItemDto ans in review.Answers)
             {
-                int chosenId;
-                bool has = attempt.Answers.TryGetValue(q.Id, out chosenId);
-                Option chosen = has ? q.Options.FirstOrDefault(o => o.Id == chosenId) : null;
-                Option correct = q.Options.FirstOrDefault(o => o.IsCorrect);
-                bool ok = chosen != null && chosen.IsCorrect;
-
                 var item = new ListViewItem(n.ToString());
-                item.SubItems.Add(q.Text);
-                item.SubItems.Add(chosen == null ? "(no answer)" : chosen.Text);
-                item.SubItems.Add(correct == null ? "-" : correct.Text);
-                item.SubItems.Add(ok ? "Correct" : "Wrong");
+                item.SubItems.Add(ans.QuestionText);
+                item.SubItems.Add(ans.SelectedOptionText);
+                item.SubItems.Add(ans.CorrectOptionText);
+                item.SubItems.Add(ans.IsCorrect ? "Correct" : "Wrong");
                 item.UseItemStyleForSubItems = false;
-                item.SubItems[4].ForeColor = ok ? Theme.Leaf : Theme.Brick;
+                item.SubItems[4].ForeColor = ans.IsCorrect ? Theme.Leaf : Theme.Brick;
                 lv.Items.Add(item);
                 n++;
             }

@@ -11,7 +11,7 @@ namespace QuizMaster.Forms
         public StudentDashboardControl()
         {
             InitializeComponent();
-            Load += (s, e) =>
+            Load += async (s, e) =>
             {
                 if (DesignMode || Session.CurrentUser == null) return;
                 var me = Session.CurrentUser;
@@ -19,12 +19,23 @@ namespace QuizMaster.Forms
                     ? me.Department + " - Year " + me.AcademicYear + ", Sem " + me.Semester
                     : "Status: " + me.ApprovalStatus;
                 lblHello.Text = "Hello, " + me.FullName + "!  (" + groupInfo + ")";
-                lblAvailable.Text = DataStore.Quizzes.Count(q => QuizRules.IsOpen(q)
-                    && QuizRules.MatchesStudentGroup(me, q)
-                    && QuizRules.AttemptCount(me.Id, q.Id) == 0).ToString();
-                var mine = DataStore.Attempts.Where(a => a.StudentId == me.Id && a.SubmittedAt != null).ToList();
-                lblCompleted.Text = mine.Count.ToString();
-                lblAverage.Text = mine.Count == 0 ? "-" : Math.Round(mine.Average(a => a.Percentage), 1) + "%";
+
+                try
+                {
+                    var available = await Session.Api.GetAvailableQuizzesAsync(me.Id);
+                    var mine = await Session.Api.GetAttemptsAsync(studentId: me.Id);
+
+                    lblAvailable.Text = available.Count(q => !q.AlreadyCompleted).ToString();
+                    lblCompleted.Text = mine.Count.ToString();
+                    lblAverage.Text = mine.Count == 0 ? "-" : Math.Round(mine.Average(a => a.Percentage), 1) + "%";
+                }
+                catch (ApiException ex)
+                {
+                    lblAvailable.Text = "-";
+                    lblCompleted.Text = "-";
+                    lblAverage.Text = "-";
+                    MessageBox.Show(ex.Message, "API Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
             };
         }
     }

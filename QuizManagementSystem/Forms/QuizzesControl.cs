@@ -16,20 +16,21 @@ namespace QuizMaster.Forms
     public partial class QuizzesControl : UserControl
     {
         private Quiz current;
+        private List<Quiz> _quizzes = new List<Quiz>();
         private bool refreshing;
         public QuizzesControl()
         {
             InitializeComponent();
         }
 
-        private void QuizzesControl_Load(object sender, EventArgs e)
+        private async void QuizzesControl_Load(object sender, EventArgs e)
         {
             if (DesignMode) return;
             cmbDepartment.Items.Clear();
             cmbDepartment.Items.AddRange(DataStore.Departments);
             cmbStatus.SelectedIndex = 0;
             ClearForm();
-            RefreshList();
+            await LoadQuizzesAsync();
         }
 
         private void label1_Click(object sender, EventArgs e)
@@ -62,6 +63,23 @@ namespace QuizMaster.Forms
             lblMessage.Text = text;
         }
 
+        private async Task LoadQuizzesAsync()
+        {
+            try
+            {
+                _quizzes = await Session.Api.GetQuizzesAsync();
+                if (current != null)
+                {
+                    current = _quizzes.FirstOrDefault(q => q.Id == current.Id);
+                }
+                RefreshList();
+            }
+            catch (ApiException ex)
+            {
+                ShowMessage(ex.Message, false);
+            }
+        }
+
         private void RefreshList()
         {
             refreshing = true;
@@ -69,7 +87,7 @@ namespace QuizMaster.Forms
             string search = txtSearch.Text.Trim().ToLower();
             string filter = cmbStatus.Text;
 
-            foreach (Quiz q in DataStore.Quizzes)
+            foreach (Quiz q in _quizzes)
             {
                 string status = GetStatus(q);
                 if (search != "" && !q.Title.ToLower().Contains(search)) continue;
@@ -86,7 +104,7 @@ namespace QuizMaster.Forms
                     : status == "Closed" ? Theme.Brick : Color.FromArgb(122, 79, 0);
                 item.Tag = q;
                 lvQuizzes.Items.Add(item);
-                if (q == current) item.Selected = true;
+                if (current != null && q.Id == current.Id) item.Selected = true;
             }
             refreshing = false;
         }
@@ -104,7 +122,7 @@ namespace QuizMaster.Forms
             numSemester.Value = 1;
         }
 
-        private void SaveQuiz(QuizStatus status)
+        private async Task SaveQuizAsync(QuizStatus status)
         {
             string title = txtTitle.Text.Trim();
             if (title == "")
@@ -130,33 +148,45 @@ namespace QuizMaster.Forms
             }
 
             bool isNew = (current == null);
-            if (isNew)
+            var request = new SaveQuizRequest
             {
-                int nextId = DataStore.Quizzes.Count == 0 ? 1 : DataStore.Quizzes.Max(x => x.Id) + 1;
-                current = new Quiz
+                CreatedByLecturerId = Session.CurrentUser != null ? Session.CurrentUser.Id : 0,
+                Title = title,
+                Description = current != null ? current.Description : "",
+                DurationMinutes = (int)numDuration.Value,
+                AvailableFrom = dtFrom.Value.Date,
+                AvailableUntil = dtUntil.Value.Date,
+                Department = cmbDepartment.SelectedItem.ToString(),
+                AcademicYear = (int)numYear.Value,
+                Semester = (int)numSemester.Value,
+                Status = status
+            };
+
+            btnSaveDraft.Enabled = false;
+            btnPublish.Enabled = false;
+            try
+            {
+                if (isNew)
                 {
-                    Id = nextId,
-                    CreatedByLecturerId = Session.CurrentUser != null ? Session.CurrentUser.Id : 0
-                };
-                DataStore.Quizzes.Add(current);
+                    current = await Session.Api.CreateQuizAsync(request);
+                }
+                else
+                {
+                    current = await Session.Api.UpdateQuizAsync(current.Id, request);
+                }
+
+                await LoadQuizzesAsync();
+                ShowMessage(isNew ? "Quiz created." : "Quiz saved.", true);
             }
-
-            current.Title = title;
-            current.DurationMinutes = (int)numDuration.Value;
-            current.AvailableFrom = dtFrom.Value.Date;
-            current.AvailableUntil = dtUntil.Value.Date;
-            current.Department = cmbDepartment.SelectedItem.ToString();
-            current.AcademicYear = (int)numYear.Value;
-            current.Semester = (int)numSemester.Value;
-            current.Status = status;
-
-            string act = isNew
-                ? (status == QuizStatus.Published ? "Published Quiz" : "Created Quiz")
-                : (status == QuizStatus.Published ? "Published Quiz" : "Updated Quiz");
-            DataStore.LogActivity(Session.CurrentUser, act, current.Title);
-
-            RefreshList();
-            ShowMessage(isNew ? "Quiz created." : "Quiz saved.", true);
+            catch (ApiException ex)
+            {
+                ShowMessage(ex.Message, false);
+            }
+            finally
+            {
+                btnSaveDraft.Enabled = true;
+                btnPublish.Enabled = true;
+            }
         }
 
         private void txtSearch_TextChanged(object sender, EventArgs e)
@@ -171,14 +201,14 @@ namespace QuizMaster.Forms
             txtTitle.Focus();
         }
 
-        private void btnSaveDraft_Click(object sender, EventArgs e)
+        private async void btnSaveDraft_Click(object sender, EventArgs e)
         {
-            SaveQuiz(QuizStatus.Draft);
+            await SaveQuizAsync(QuizStatus.Draft);
         }
 
-        private void btnPublish_Click(object sender, EventArgs e)
+        private async void btnPublish_Click(object sender, EventArgs e)
         {
-            SaveQuiz(QuizStatus.Published);
+            await SaveQuizAsync(QuizStatus.Published);
         }
 
         private void btnManage_Click(object sender, EventArgs e)
@@ -195,28 +225,34 @@ namespace QuizMaster.Forms
             }
         }
 
-        private void btnDelete_Click(object sender, EventArgs e)
+        private async void btnDelete_Click(object sender, EventArgs e)
         {
             if (current == null)
             {
                 ShowMessage("Select a quiz to delete.", false);
                 return;
             }
-            if (DataStore.Attempts.Any(a => a.QuizId == current.Id))
-            {
-                ShowMessage("This quiz has attempts and cannot be deleted.", false);
-                return;
-            }
             var answer = MessageBox.Show("Delete \"" + current.Title + "\"?", "Confirm delete",
                 MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
             if (answer != DialogResult.Yes) return;
 
-            string deletedTitle = current.Title;
-            DataStore.Quizzes.Remove(current);
-            DataStore.LogActivity(Session.CurrentUser, "Deleted Quiz", deletedTitle);
-            ClearForm();
-            RefreshList();
-            ShowMessage("Quiz deleted.", true);
+            btnDelete.Enabled = false;
+            try
+            {
+                int? actorId = Session.CurrentUser != null ? Session.CurrentUser.Id : (int?)null;
+                await Session.Api.DeleteQuizAsync(current.Id, actorId);
+                ClearForm();
+                await LoadQuizzesAsync();
+                ShowMessage("Quiz deleted.", true);
+            }
+            catch (ApiException ex)
+            {
+                ShowMessage(ex.Message, false);
+            }
+            finally
+            {
+                btnDelete.Enabled = true;
+            }
         }
 
         private void txtTitle_TextChanged(object sender, EventArgs e)

@@ -1,0 +1,15 @@
+[
+  {
+    "Name": "New Profile",
+    "Projects": [
+      {
+        "Path": "QuizManagementSystem\\QuizMaster.csproj",
+        "Action": "Start"
+      },
+      {
+        "Path": "QuizMaster.BusinessApi\\QuizMaster.BusinessApi.csproj",
+        "Action": "Start"
+      }
+    ]
+  }
+]
